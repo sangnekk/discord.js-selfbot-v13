@@ -1,9 +1,9 @@
-> [!IMPORTANT]
-> ## Project Archival
-> 
-> **This project is no longer actively maintained and this repository has been archived.**
+> [!NOTE]
+> ## Fork
 >
-> You can read the full announcement [here](https://github.com/aiko-chan-ai/discord.js-selfbot-v13/discussions/1743)
+> This repository is a maintained fork by **sangnekk** of
+> [aiko-chan-ai/discord.js-selfbot-v13](https://github.com/aiko-chan-ai/discord.js-selfbot-v13) (original author: **aiko-chan-ai**).
+> The upstream repository is archived and no longer maintained; this fork continues with bug fixes and updates.
 
 <div align="center">
   <br />
