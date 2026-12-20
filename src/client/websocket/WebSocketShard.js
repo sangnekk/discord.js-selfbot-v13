@@ -487,6 +487,9 @@ class WebSocketShard extends EventEmitter {
          * @event WebSocketShard#invalidSession
          */
         this.emit(ShardEvents.INVALID_SESSION);
+        // The gateway keeps the socket open after a non-resumable invalid session,
+        // so force a close and fresh IDENTIFY instead of sitting with a null session.
+        this.destroy({ reset: true, closeCode: 4_000 });
         break;
       case Opcodes.HEARTBEAT_ACK:
         this.ackHeartbeat();
