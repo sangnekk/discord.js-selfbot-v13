@@ -680,7 +680,7 @@ class Client extends BaseClient {
         }
         const getForm = await this.api
           .guilds(i.guild?.id)
-          ['member-verification'].get({ query: { with_guild: false, invite_code: this.code } })
+          ['member-verification'].get({ query: { with_guild: false, invite_code: code } })
           .catch(() => {});
         if (getForm && getForm.form_fields[0]) {
           const form = Object.assign(getForm.form_fields[0], { response: true });
@@ -779,7 +779,7 @@ class Client extends BaseClient {
         },
       })
       .then(rawData => {
-        const installTypes = rawData.integration_types_config['1'];
+        const installTypes = rawData.integration_types_config?.['1'];
         if (installTypes) {
           return this.api.oauth2.authorize.post({
             query: {

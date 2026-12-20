@@ -140,11 +140,11 @@ class Modal {
       nonce,
       session_id: this.client.sessionId,
     };
-    this.client.api.interactions.post({
+    const requestPromise = this.client.api.interactions.post({
       data: postData,
     });
     this.replied = true;
-    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this, requestPromise);
   }
 
   // TypeScript

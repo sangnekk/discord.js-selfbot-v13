@@ -922,44 +922,58 @@ class Util extends null {
     return false;
   }
 
-  static createPromiseInteraction(client, nonce, timeoutMs = 5_000, isHandlerDeferUpdate = false, parent) {
+  static createPromiseInteraction(
+    client,
+    nonce,
+    timeoutMs = 5_000,
+    isHandlerDeferUpdate = false,
+    parent,
+    requestPromise = null,
+  ) {
     return new Promise((resolve, reject) => {
       // Waiting for MsgCreate / ModalCreate
       let dataFromInteractionSuccess;
       let dataFromNormalEvent;
+      let timeout;
+      let cleaned = false;
+      const cleanup = (clearTimer = true) => {
+        if (cleaned) return;
+        cleaned = true;
+        if (clearTimer) clearTimeout(timeout);
+        client.removeListener(Events.MESSAGE_CREATE, handler);
+        client.removeListener(Events.INTERACTION_MODAL_CREATE, handler);
+        if (isHandlerDeferUpdate) client.removeListener(Events.UNHANDLED_PACKET, handler);
+        client.decrementMaxListeners();
+      };
       const handler = data => {
         // UnhandledPacket
         if (isHandlerDeferUpdate && data.d?.nonce == nonce && data.t == 'INTERACTION_SUCCESS') {
           // Interaction#deferUpdate
-          client.removeListener(Events.MESSAGE_CREATE, handler);
-          client.removeListener(Events.UNHANDLED_PACKET, handler);
-          client.removeListener(Events.INTERACTION_MODAL_CREATE, handler);
+          cleanup(false);
           dataFromInteractionSuccess = parent;
         }
         if (data.nonce !== nonce) return;
-        clearTimeout(timeout);
-        client.removeListener(Events.MESSAGE_CREATE, handler);
-        client.removeListener(Events.INTERACTION_MODAL_CREATE, handler);
-        if (isHandlerDeferUpdate) client.removeListener(Events.UNHANDLED_PACKET, handler);
-        client.decrementMaxListeners();
+        cleanup();
         dataFromNormalEvent = data;
         resolve(data);
       };
-      const timeout = setTimeout(() => {
+      timeout = setTimeout(() => {
         if (dataFromInteractionSuccess || dataFromNormalEvent) {
+          cleanup();
           resolve(dataFromNormalEvent || dataFromInteractionSuccess);
           return;
         }
-        client.removeListener(Events.MESSAGE_CREATE, handler);
-        client.removeListener(Events.INTERACTION_MODAL_CREATE, handler);
-        if (isHandlerDeferUpdate) client.removeListener(Events.UNHANDLED_PACKET, handler);
-        client.decrementMaxListeners();
+        cleanup();
         reject(new DiscordError('INTERACTION_FAILED'));
       }, timeoutMs).unref();
       client.incrementMaxListeners();
       client.on(Events.MESSAGE_CREATE, handler);
       client.on(Events.INTERACTION_MODAL_CREATE, handler);
       if (isHandlerDeferUpdate) client.on(Events.UNHANDLED_PACKET, handler);
+      requestPromise?.catch(error => {
+        cleanup();
+        reject(error);
+      });
     });
   }
 

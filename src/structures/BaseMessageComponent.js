@@ -177,7 +177,7 @@ class BaseMessageComponent {
       case MessageComponentTypes.ACTION_ROW:
         return component.components;
       case MessageComponentTypes.SECTION:
-        return [...component.components, component.accessory];
+        return [...component.components, component.accessory].filter(Boolean);
       case MessageComponentTypes.CONTAINER:
         return component.components.flatMap(BaseMessageComponent.extractInteractiveComponents);
       default:

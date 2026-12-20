@@ -40,7 +40,7 @@ class SectionComponent extends BaseMessageComponent {
     return {
       type: MessageComponentTypes[this.type],
       components: this.components.map(c => c.toJSON()),
-      accessory: this.accessory.toJSON(),
+      accessory: this.accessory?.toJSON() ?? null,
     };
   }
 }

@@ -2,6 +2,7 @@
 
 const Interaction = require('./Interaction');
 const InteractionWebhook = require('./InteractionWebhook');
+const BaseMessageComponent = require('./BaseMessageComponent');
 const InteractionResponses = require('./interfaces/InteractionResponses');
 const { MessageComponentTypes } = require('../util/Constants');
 
@@ -76,9 +77,11 @@ class MessageComponentInteraction extends Interaction {
    * @readonly
    */
   get component() {
-    return this.message.components
-      .flatMap(row => row.components)
-      .find(component => (component.customId ?? component.custom_id) === this.customId);
+    return (
+      this.message.components
+        .flatMap(BaseMessageComponent.extractInteractiveComponents)
+        .find(component => component && (component.customId ?? component.custom_id) === this.customId) ?? null
+    );
   }
 
   /**

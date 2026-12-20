@@ -372,7 +372,18 @@ class RequestHandler {
     Sitekey : ${data.captcha_sitekey}
     rqToken : ${data.captcha_rqtoken}`,
           );
-          const captcha = await this.manager.client.options.captchaSolver(data, request.fullUserAgent);
+          const captchaResult = await this.manager.client.options.captchaSolver(data, request.fullUserAgent);
+          const captcha =
+            typeof captchaResult === 'string'
+              ? captchaResult
+              : captchaResult?.data ?? captchaResult?.token ?? captchaResult?.key;
+          if (typeof captcha !== 'string') {
+            this.manager.client.emit(
+              DEBUG,
+              `[Request Handler] Captcha solver returned an invalid format (expected string, got ${typeof captchaResult})`,
+            );
+            throw new DiscordAPIError(data, res.status, request);
+          }
           this.manager.client.emit(
             DEBUG,
             `[Request Handler] Captcha details:

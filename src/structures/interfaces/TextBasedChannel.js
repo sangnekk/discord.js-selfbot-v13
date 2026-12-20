@@ -378,11 +378,17 @@ class TextBasedChannel {
       postData,
       attachments,
     );
-    this.client.api.interactions.post({
-      data: body,
-      usePayloadJSON: true,
-    });
-    return Util.createPromiseInteraction(this.client, nonce, 5000);
+    return Util.createPromiseInteraction(
+      this.client,
+      nonce,
+      5000,
+      false,
+      undefined,
+      this.client.api.interactions.post({
+        data: body,
+        usePayloadJSON: true,
+      }),
+    );
   }
 
   /**

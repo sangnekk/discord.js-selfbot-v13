@@ -74,25 +74,31 @@ class MessageSelectMenu extends BaseMessageComponent {
     this.maxValues = data.max_values ?? data.maxValues ?? null;
 
     /**
-     * Options for the STRING_SELECT menu
-     * @type {MessageSelectOption[]}
-     */
-    this.options = this.constructor.normalizeOptions(data.options ?? []);
-
-    /**
      * Whether this select menu is currently disabled
      * @type {boolean}
      */
     this.disabled = data.disabled ?? false;
 
-    /**
-     * Channels that are possible to select in CHANNEL_SELECT menu
-     * @type {ChannelType[]}
-     */
-    this.channelTypes =
-      data.channel_types?.map(channelType =>
-        typeof channelType === 'string' ? channelType : ChannelTypes[channelType],
-      ) ?? [];
+    const type = MessageComponentTypes[this.type] ?? this.type;
+
+    if (type === MessageComponentTypes.STRING_SELECT) {
+      /**
+       * Options for the STRING_SELECT menu
+       * @type {MessageSelectOption[]}
+       */
+      this.options = this.constructor.normalizeOptions(data.options ?? []);
+    }
+
+    if (type === MessageComponentTypes.CHANNEL_SELECT) {
+      /**
+       * Channels that are possible to select in CHANNEL_SELECT menu
+       * @type {ChannelType[]}
+       */
+      this.channelTypes =
+        data.channel_types?.map(channelType =>
+          typeof channelType === 'string' ? channelType : ChannelTypes[channelType],
+        ) ?? [];
+    }
   }
 
   /**
@@ -100,16 +106,26 @@ class MessageSelectMenu extends BaseMessageComponent {
    * @returns {APIMessageSelectMenu} The raw data of this select menu
    */
   toJSON() {
-    return {
-      channel_types: this.channelTypes.map(type => (typeof type === 'string' ? ChannelTypes[type] : type)),
+    const type = MessageComponentTypes[this.type] ?? this.type;
+    const raw = {
+      type,
       custom_id: this.customId,
       disabled: this.disabled,
       placeholder: this.placeholder,
       min_values: this.minValues,
-      max_values: this.maxValues ?? (this.minValues ? this.options.length : undefined),
-      options: this.options,
-      type: typeof this.type === 'string' ? MessageComponentTypes[this.type] : this.type,
+      max_values: this.maxValues ?? undefined,
     };
+
+    if (type === MessageComponentTypes.STRING_SELECT) {
+      raw.options = this.options;
+      if (!raw.max_values && this.minValues) raw.max_values = this.options.length;
+    }
+
+    if (type === MessageComponentTypes.CHANNEL_SELECT) {
+      raw.channel_types = this.channelTypes?.map(t => (typeof t === 'number' ? t : ChannelTypes[t]));
+    }
+
+    return raw;
   }
 
   /**

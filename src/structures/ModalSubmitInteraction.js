@@ -87,11 +87,11 @@ class ModalSubmitInteraction extends Interaction {
    * @returns {PartialTextInputData[]}
    */
   static transformComponent(rawComponent) {
-    return rawComponent.components.map(c => ({
-      value: c.value,
-      type: MessageComponentTypes[c.type],
-      customId: c.custom_id,
-    }));
+    const components = rawComponent.components ?? (rawComponent.component ? [rawComponent.component] : []);
+    return components.flatMap(c => {
+      if (c.components || c.component) return ModalSubmitInteraction.transformComponent(c);
+      return [{ value: c.value, type: MessageComponentTypes[c.type], customId: c.custom_id }];
+    });
   }
 
   /**

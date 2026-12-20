@@ -1007,7 +1007,7 @@ class Message extends Base {
     return (
       this.components
         .flatMap(BaseMessageComponent.extractInteractiveComponents)
-        .find(component => (component.customId ?? component.custom_id) === customId) ?? null
+        .find(component => component && (component.customId ?? component.custom_id) === customId) ?? null
     );
   }
 
@@ -1116,10 +1116,16 @@ class Message extends Base {
         custom_id: button.customId,
       },
     };
-    this.client.api.interactions.post({
-      data,
-    });
-    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    return Util.createPromiseInteraction(
+      this.client,
+      nonce,
+      5_000,
+      true,
+      this,
+      this.client.api.interactions.post({
+        data,
+      }),
+    );
   }
 
   /**
@@ -1130,11 +1136,11 @@ class Message extends Base {
    */
   selectMenu(menu, values = []) {
     let selectMenu = menu;
-    if (/[0-4]/.test(menu)) {
+    if (typeof menu === 'number') {
       selectMenu = this.components[menu]?.components[0];
     } else if (typeof menu == 'string') {
       selectMenu = this.components
-        .flatMap(row => row.components)
+        .flatMap(BaseMessageComponent.extractInteractiveComponents)
         .find(
           b =>
             ['STRING_SELECT', 'USER_SELECT', 'ROLE_SELECT', 'MENTIONABLE_SELECT', 'CHANNEL_SELECT'].includes(b.type) &&
@@ -1145,7 +1151,7 @@ class Message extends Base {
     if (values.length < selectMenu.minValues) {
       throw new RangeError(`[SELECT_MENU_MIN_VALUES] The minimum number of values is ${selectMenu.minValues}`);
     }
-    if (values.length > selectMenu?.maxValues) {
+    if (selectMenu?.maxValues != null && values.length > selectMenu.maxValues) {
       throw new RangeError(`[SELECT_MENU_MAX_VALUES] The maximum number of values is ${selectMenu.maxValues}`);
     }
     values = values.map(value => {
@@ -1187,10 +1193,16 @@ class Message extends Base {
       },
       nonce,
     };
-    this.client.api.interactions.post({
-      data,
-    });
-    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    return Util.createPromiseInteraction(
+      this.client,
+      nonce,
+      5_000,
+      true,
+      this,
+      this.client.api.interactions.post({
+        data,
+      }),
+    );
   }
 
   /**

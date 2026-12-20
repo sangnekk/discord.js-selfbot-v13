@@ -2439,6 +2439,7 @@ export class ThumbnailComponent extends BaseMessageComponent {
   public media: UnfurledMediaItem;
   public description: string | null;
   public spoiler: boolean;
+  public toJSON(): APIThumbnailComponent;
 }
 
 export class SectionComponent<
@@ -2446,7 +2447,7 @@ export class SectionComponent<
 > extends BaseMessageComponent {
   public constructor(data?: SectionComponent<AccessoryType> | APISectionComponent);
   public components: TextDisplayComponent[];
-  public accessory: AccessoryType[];
+  public accessory: AccessoryType | null;
   public toJSON(): APISectionComponent;
 }
 
@@ -2459,7 +2460,7 @@ export type ComponentInContainer =
   | TextDisplayComponent;
 
 export class ContainerComponent extends BaseMessageComponent {
-  public constructor(data?: ComponentInContainer | APIContainerComponent);
+  public constructor(data?: ContainerComponent | APIContainerComponent);
   public components: ComponentInContainer[];
   public accentColor: number | null;
   public readonly hexAccentColor: HexColorString | null;
