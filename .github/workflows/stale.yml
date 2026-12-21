@@ -1,0 +1,24 @@
+name: Close inactive issues
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          days-before-stale: 14
+          days-before-close: 7
+          stale-issue-label: needs-info
+          stale-issue-message: "This issue is waiting on information from the reporter. It will be closed in 7 days if no details are added."
+          close-issue-message: "Closing for inactivity — reopen or file a new issue with the requested details and reproduction steps."
+          exempt-issue-labels: "pinned,security,confirmed"
+          days-before-pr-stale: -1
+          days-before-pr-close: -1

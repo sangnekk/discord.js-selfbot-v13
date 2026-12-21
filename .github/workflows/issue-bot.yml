@@ -1,0 +1,75 @@
+name: Issue bot
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const isComment = context.eventName === 'issue_comment';
+            if (isComment) {
+              const issue = context.payload.issue;
+              const comment = context.payload.comment;
+              const author = issue.user.login;
+              const commenter = comment.user.login;
+              // When the reporter replies on a needs-info issue, move it back to triage.
+              if (commenter === author && comment.body.trim().length > 20) {
+                const labels = issue.labels.map(l => l.name);
+                if (labels.includes('needs-info')) {
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number: issue.number, name: 'needs-info' }).catch(() => {});
+                  await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: ['needs-triage'] });
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: issue.number,
+                    body: 'Thanks for the extra info. Removed `needs-info` and re-queued this issue for triage.'
+                  });
+                }
+              }
+              return;
+            }
+
+            const issue = context.payload.issue;
+            if (issue.pull_request) return;
+            if (context.payload.action === 'opened') {
+              const body = (issue.body || '');
+              const labels = issue.labels.map(l => l.name);
+              // Label issues created without a template.
+              if (!labels.some(l => ['bug', 'enhancement', 'question', 'documentation'].includes(l))) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: ['needs-triage'] });
+              }
+              // Detect secret leaks: never store tokens in issues.
+              const tokenLike = /(mfa\.[\w-]{84}|[\w-]{24,}\.[\w-]{6}\.[\w-]{27,})/.test(body + (issue.title || ''));
+              if (tokenLike) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: ['invalid'] });
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: issue.number,
+                  body: 'This issue appears to contain a Discord token. **Revoke that token immediately** (Discord Settings > Advanced > Log Out of all sessions) and edit the issue to remove it. Issue closed for safety.'
+                });
+                await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed', state_reason: 'not_planned' });
+                return;
+              }
+              if (body.trim().length < 120) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: ['needs-info'] });
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: issue.number,
+                  body: 'Thanks for opening this issue. Please edit it using the bug report template: add steps to reproduce, exact package version/commit, Node.js version, OS, and full error logs (redact any tokens).'
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: issue.number,
+                  body: 'Thanks for the report. A maintainer will triage it. Please make sure no Discord tokens or secrets are included in the issue.'
+                });
+              }
+            }
