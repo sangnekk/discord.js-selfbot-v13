@@ -389,7 +389,9 @@ class BaseDispatcher extends Writable {
       8,
       4,
     );
-    return Buffer.concat([rtpHeader, ...this._encrypt(buffer, rtpHeader)]);
+    const dave = this.player.voiceConnection.dave;
+    const payload = this.getTypeDispatcher() === 'audio' && dave ? dave.encrypt(buffer) : buffer;
+    return Buffer.concat([rtpHeader, ...this._encrypt(payload, rtpHeader)]);
   }
 
   _sendPacket(packet) {

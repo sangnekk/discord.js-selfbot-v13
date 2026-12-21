@@ -166,6 +166,18 @@ class VoiceConnection extends EventEmitter {
      * @type {Collection<Snowflake, StreamConnectionReadonly>}
      */
     this.streamWatchConnection = new Collection();
+
+    /**
+     * DAVE end-to-end encryption session
+     * @type {?DAVESession}
+     */
+    this.dave = null;
+
+    /**
+     * Connected client user IDs used for DAVE MLS proposal validation
+     * @type {Set<Snowflake>}
+     */
+    this.connectedClients = new Set();
   }
 
   /**
@@ -500,6 +512,16 @@ class VoiceConnection extends EventEmitter {
   cleanup() {
     this.player.destroy();
     this.speaking = new Speaking().freeze();
+    if (this.dave) {
+      const isSharedDave =
+        this.constructor.name === 'StreamConnection' && this.voiceConnection?.dave === this.dave;
+      if (!isSharedDave) {
+        this.dave.destroy();
+        this.dave.removeAllListeners();
+      }
+      this.dave = null;
+    }
+    this.connectedClients.clear();
     const { ws, udp } = this.sockets;
 
     this.emit('debug', 'Connection clean up');
@@ -571,11 +593,20 @@ class VoiceConnection extends EventEmitter {
    * @param {Object} data The received data
    * @private
    */
+  isDaveReady() {
+    if (!this.authentication.dave_protocol_version) return true;
+    if (!this.dave) return true; // DAVE unavailable: fall back to transport encryption only
+    return Boolean(this.dave.session?.ready);
+  }
+
   onSessionDescription(data) {
     Object.assign(this.authentication, data);
     this.status = VoiceStatus.CONNECTED;
+    clearTimeout(this.connectTimeout);
+    let daveFallback;
     const ready = () => {
       clearTimeout(this.connectTimeout);
+      clearTimeout(daveFallback);
       this.emit('debug', `Ready with authentication details: ${JSON.stringify(this.authentication)}`);
       /**
        * Emitted once the connection is ready, when a promise to join a voice channel resolves,
@@ -584,7 +615,30 @@ class VoiceConnection extends EventEmitter {
        */
       this.emit('ready');
     };
-    if (this.dispatcher || this.videoDispatcher) {
+    const waitForDave = () => {
+      if (this.isDaveReady()) {
+        ready();
+        return;
+      }
+      const onTransitioned = () => {
+        if (this.isDaveReady()) {
+          this.sockets.ws?.removeListener('transitioned', onTransitioned);
+          ready();
+        }
+      };
+      this.sockets.ws?.on('transitioned', onTransitioned);
+      daveFallback = setTimeout(() => {
+        this.sockets.ws?.removeListener('transitioned', onTransitioned);
+        this.emit('debug', 'DAVE handshake incomplete, continuing with transport encryption only');
+        ready();
+      }, 15_000).unref();
+    };
+    if (data.dave_protocol_version) {
+      if (!this.dispatcher && !this.videoDispatcher) {
+        this.playAudio(new SingleSilence(), { type: 'opus', volume: false });
+      }
+      waitForDave();
+    } else if (this.dispatcher || this.videoDispatcher) {
       ready();
     } else {
       // This serves to provide support for voice receive, sending audio is required to receive it.
