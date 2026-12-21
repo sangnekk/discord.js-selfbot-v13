@@ -42,21 +42,18 @@
 ### <strong>[Example Code](https://github.com/aiko-chan-ai/discord.js-selfbot-v13/tree/main/examples)</strong>
 
 ## Features (User)
-- [x] Message: send/edit/delete/reply/forward, embeds, attachments, polls (read/vote), threads, reactions, pins, crosspost, mark read/unread, report, message/reaction collectors
-- [x] Components V2: Container, Section, TextDisplay, Thumbnail, MediaGallery, Separator, File, UnfurledMediaItem (unknown/newer component types from Discord are kept as raw data instead of crashing)
-- [x] Interactions: Slash Commands, Buttons, Context Menus, Select Menus (String/User/Role/Mentionable/Channel), Modals (including Label modal components), `clickButton`/`selectMenu`/`sendSlash` helpers
-- [x] ClientUser: Status, Activity, AFK, Custom Status, Rich Presence / SpotifyRPC / Samsung activity, Avatar, Banner, Accent color, Bio, Global name, Pronouns, HypeSquad, friend invites
-- [x] Login & auth: token login, RemoteAuth, QR login, password login, Auto redeem Nitro (`autoRedeemNitro`), gift redeem, OAuth2 tools (`authorizeURL`, `installUserApps`, `deauthorize`, `authorizedApplications`)
-- [x] Guild: fetch members, join via invite / leave, top emojis, templates, preview, widget, audit logs, scheduled events, auto moderation, guild settings
-- [x] Channels & threads: text/voice/forum/media/stage/DM/group DM, threads, webhooks, permission overwrites, channel & thread managers
-- [x] Client settings: theme, compact mode, custom status, restricted guilds (`client.user.settings`)
-- [x] Billing: payment sources, guild boosts, current subscription (`client.billing`)
-- [x] Relationships & friends: friends requests/blocking, user notes, session management, presence tracking
-- [x] Captcha & TOTP Handler (pluggable `captchaSolver`, `TOTPKey`, captcha retry/limit)
-- [x] Voice & Video: join voice channels, audio/video player with ffmpeg, screen share / stream receive, voice receive Recorder (video streaming is a basic, incomplete implementation)
-- [x] REST & gateway control: rate limit queue/retries, cache sweepers, custom cache factory, sharding manager, raw events, debug/rateLimit/apiRequest events
-- [x] TypeScript typings (`typings/index.d.ts`)
-- [ ] Documentation site (README and typings only; upstream generated docs link is not rebuilt for this fork)
+- [x] Message
+- [x] Components V2: Container, Section, Text, Thumbnail, Gallery, Separator, File
+- [x] ClientUser: Status, Activity, Custom Status, RemoteAuth, QR Login, etc.
+- [x] Guild: Fetch Members, Join / Leave, Top emojis, etc.
+- [x] Interactions: Slash Commands, Buttons, Select Menus, Context Menus, Modal.
+- [x] Captcha & TOTP Handler
+- [x] Nitro & OAuth2 Handler
+- [x] Billing & Client Settings
+- [x] Relationships, Notes & Sessions
+- [x] Channels, Threads, Polls & Webhooks
+- [x] Documentation (README & typings)
+- [x] Voice & Video
 - [ ] Everything
 
 ## Installation
