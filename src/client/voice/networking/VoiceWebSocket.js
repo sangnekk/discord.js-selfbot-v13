@@ -5,6 +5,7 @@ const { setTimeout, setInterval } = require('node:timers');
 const WebSocket = require('../../../WebSocket');
 const { Error } = require('../../../errors');
 const { Opcodes, VoiceOpcodes } = require('../../../util/Constants');
+const { DAVESession, getMaxProtocolVersion } = require('./DAVESession');
 
 /**
  * Represents a Voice Connection's WebSocket.
@@ -29,6 +30,7 @@ class VoiceWebSocket extends EventEmitter {
     this._sequenceNumber = -1;
 
     this.dead = false;
+    this._pendingExternalSender = null;
     this.connection.on('closing', this.shutdown.bind(this));
   }
 
@@ -91,9 +93,10 @@ class VoiceWebSocket extends EventEmitter {
    * @returns {Promise<string>}
    */
   send(data) {
-    this.emit('debug', `[WS] >> ${data}`);
+    const preview = typeof data === 'string' ? data : `[bin] ${data.byteLength} bytes`;
+    this.emit('debug', `[WS] >> ${preview}`);
     return new Promise((resolve, reject) => {
-      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) throw new Error('WS_NOT_OPEN', data);
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) throw new Error('WS_NOT_OPEN', preview);
       this.ws.send(data, null, error => {
         if (error) reject(error);
         else resolve(data);
@@ -112,6 +115,16 @@ class VoiceWebSocket extends EventEmitter {
   }
 
   /**
+   * Sends a binary message over the WebSocket (client-to-server: 1-byte opcode + payload).
+   * @param {number} opcode The opcode to use
+   * @param {Buffer} payload The payload to send
+   * @returns {Promise<Buffer>}
+   */
+  sendBinaryMessage(opcode, payload) {
+    return this.send(Buffer.concat([Buffer.from([opcode]), payload]));
+  }
+
+  /**
    * Called whenever the WebSocket opens.
    */
   onOpen() {
@@ -125,7 +138,7 @@ class VoiceWebSocket extends EventEmitter {
         session_id: this.connection.authentication.sessionId,
         streams: [{ type: 'screen', rid: '100', quality: 100 }],
         video: true,
-        max_dave_protocol_version: 1,
+        max_dave_protocol_version: getMaxProtocolVersion(),
       },
     }).catch(() => {
       this.emit('error', new Error('VOICE_JOIN_SOCKET_CLOSED'));
@@ -139,16 +152,100 @@ class VoiceWebSocket extends EventEmitter {
    */
   onMessage(event) {
     try {
-      // DAVE (E2EE) gửi frame nhị phân; bản lib này chưa hỗ trợ MLS.
-      // Bỏ qua frame nhị phân thay vì làm sập kết nối JSON.
-      const data = event.data;
+      const { data } = event;
       if (Buffer.isBuffer(data) || data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-        this.emit('debug', `[WS] binary frame ignored (${data.byteLength ?? data.length ?? '?'} bytes)`);
-        return;
+        let buffer;
+        if (Buffer.isBuffer(data)) buffer = data;
+        else if (data instanceof ArrayBuffer) buffer = Buffer.from(data);
+        else buffer = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+        if (buffer.length < 3) {
+          this.emit('debug', `[WS] binary frame too short (${buffer.length} bytes)`);
+          return;
+        }
+        // Server-to-client binary: uint16 seq, uint8 opcode, payload
+        const seq = buffer.readUInt16BE(0);
+        const op = buffer.readUInt8(2);
+        const payload = buffer.subarray(3);
+        this._sequenceNumber = seq;
+        this.emit('debug', `[WS] << [bin] opcode ${op}, seq ${seq}, ${payload.byteLength} bytes`);
+        return this.onBinaryMessage({ op, seq, payload });
       }
       return this.onPacket(WebSocket.unpack(data, 'json'));
     } catch (error) {
       return this.onError(error);
+    }
+  }
+
+  usesSharedDaveSession() {
+    return (
+      this.connection.constructor.name === 'StreamConnection' &&
+      this.connection.voiceConnection?.dave === this.connection.dave
+    );
+  }
+
+  onBinaryMessage(message) {
+    try {
+      const { dave } = this.connection;
+      if (!dave) {
+        if (message.op === VoiceOpcodes.DAVE_MLS_EXTERNAL_SENDER) {
+          this._pendingExternalSender = Buffer.from(message.payload);
+          this.emit('debug', '[DAVE] Stored MLS external sender before session was ready');
+        } else {
+          this.emit('debug', `[WS] [bin] opcode ${message.op} ignored (no DAVE session)`);
+        }
+        return;
+      }
+      if (this.usesSharedDaveSession()) {
+        this.emit('debug', `[WS] << [bin] opcode ${message.op} ignored (shared MLS session)`);
+        return;
+      }
+
+      switch (message.op) {
+        case VoiceOpcodes.DAVE_MLS_EXTERNAL_SENDER:
+          dave.setExternalSender(message.payload);
+          break;
+        case VoiceOpcodes.DAVE_MLS_PROPOSALS: {
+          const payload = dave.processProposals(message.payload, this.connection.connectedClients);
+          if (payload) {
+            this.sendBinaryMessage(VoiceOpcodes.DAVE_MLS_COMMIT_WELCOME, payload).catch(error =>
+              this.emit('debug', `[DAVE] Failed to send MLS commit welcome: ${error}`),
+            );
+          }
+          break;
+        }
+        case VoiceOpcodes.DAVE_MLS_ANNOUNCE_COMMIT_TRANSITION: {
+          const { transitionId, success } = dave.processCommit(message.payload);
+          if (!success) break;
+          if (transitionId === 0) {
+            this.emit('transitioned', transitionId);
+          } else {
+            this.sendPacket({
+              op: VoiceOpcodes.DAVE_TRANSITION_READY,
+              d: { transition_id: transitionId },
+            }).catch(error => this.emit('debug', `[DAVE] Failed to send transition ready: ${error}`));
+          }
+          break;
+        }
+        case VoiceOpcodes.DAVE_MLS_WELCOME: {
+          const { transitionId, success } = dave.processWelcome(message.payload);
+          if (!success) break;
+          if (transitionId === 0) {
+            this.emit('transitioned', transitionId);
+          } else {
+            this.sendPacket({
+              op: VoiceOpcodes.DAVE_TRANSITION_READY,
+              d: { transition_id: transitionId },
+            }).catch(error => this.emit('debug', `[DAVE] Failed to send transition ready: ${error}`));
+          }
+          break;
+        }
+        default:
+          this.emit('unknownPacket', message);
+          break;
+      }
+    } catch (error) {
+      // DAVE errors must never take down the voice connection.
+      this.emit('debug', `[DAVE] Binary handler error: ${error}`);
     }
   }
 
@@ -158,6 +255,14 @@ class VoiceWebSocket extends EventEmitter {
    */
   onClose(event) {
     this.emit('debug', `[WS] closed with code ${event.code} and reason: ${event.reason}`);
+    if (event.code === 4017) {
+      this.dead = true;
+      this.emit(
+        'debug',
+        '[DAVE] Voice closed with 4017 (E2EE required). Install @snazzah/davey or check DAVE handshake errors.',
+      );
+      return;
+    }
     if (!this.dead) setTimeout(this.connect.bind(this), this.attempts * 1000).unref();
   }
 
@@ -170,6 +275,109 @@ class VoiceWebSocket extends EventEmitter {
     this.emit('error', error);
   }
 
+  setupDaveSession(protocolVersion) {
+    const isStream = this.connection.constructor.name === 'StreamConnection';
+    const parentDave = this.connection.voiceConnection?.dave;
+
+    if (isStream && parentDave?.session) {
+      this.connection.dave = parentDave;
+      this.connection.connectedClients.add(this.client.user.id);
+      for (const id of this.connection.voiceConnection.connectedClients) {
+        this.connection.connectedClients.add(id);
+      }
+      this.emit('debug', '[DAVE] Reusing parent voice connection MLS session');
+      return;
+    }
+
+    if (this.connection.dave) {
+      const isSharedDave = isStream && this.connection.dave === parentDave;
+      if (!isSharedDave) {
+        this.connection.dave.destroy();
+        this.connection.dave.removeAllListeners();
+      }
+      this.connection.dave = null;
+    }
+
+    if (getMaxProtocolVersion() === 0) {
+      if (protocolVersion) {
+        this.emit('debug', '[DAVE] Gateway requested DAVE but @snazzah/davey is unavailable; using transport encryption only');
+      }
+      this.connection.dave = null;
+      return;
+    }
+
+    try {
+      const session = new DAVESession(protocolVersion, this.client.user.id, this.connection.channel.id);
+
+      session.on('debug', msg => this.emit('debug', `[DAVE] ${msg}`));
+      session.on('keyPackage', keyPackage => {
+        this.sendBinaryMessage(VoiceOpcodes.DAVE_MLS_KEY_PACKAGE, keyPackage).catch(error =>
+          this.emit('debug', `[DAVE] Failed to send MLS key package: ${error}`),
+        );
+      });
+      session.on('invalidateTransition', transitionId => {
+        this.sendPacket({
+          op: VoiceOpcodes.DAVE_MLS_INVALID_COMMIT_WELCOME,
+          d: { transition_id: transitionId },
+        }).catch(error => this.emit('debug', `[DAVE] Failed to report invalid commit/welcome: ${error}`));
+      });
+
+      this.connection.dave = session;
+      this.connection.connectedClients?.add(this.client.user.id);
+      if (this._pendingExternalSender) {
+        session.setExternalSender(this._pendingExternalSender);
+        this._pendingExternalSender = null;
+      }
+      session.reinit();
+    } catch (error) {
+      this.connection.dave = null;
+      this.emit('debug', `[DAVE] Failed to initialize DAVE session, falling back to plain media: ${error}`);
+    }
+  }
+
+  handleDavePacket(packet) {
+    const { dave } = this.connection;
+    if (!dave) {
+      this.emit('debug', `[DAVE] Ignoring DAVE opcode ${packet.op}: no DAVE session`);
+      return;
+    }
+    try {
+      switch (packet.op) {
+        case VoiceOpcodes.DAVE_PREPARE_TRANSITION: {
+          const sendReady = dave.prepareTransition(packet.d);
+          if (sendReady) {
+            this.sendPacket({
+              op: VoiceOpcodes.DAVE_TRANSITION_READY,
+              d: { transition_id: packet.d.transition_id },
+            }).catch(error => this.emit('debug', `[DAVE] Failed to send transition ready: ${error}`));
+          }
+          if (packet.d.transition_id === 0) this.emit('transitioned', 0);
+          break;
+        }
+        case VoiceOpcodes.DAVE_EXECUTE_TRANSITION: {
+          const transitioned = dave.executeTransition(packet.d.transition_id);
+          if (transitioned) this.emit('transitioned', packet.d.transition_id);
+          break;
+        }
+        case VoiceOpcodes.DAVE_PREPARE_EPOCH: {
+          const sendReady = dave.prepareEpoch(packet.d);
+          if (sendReady) {
+            this.sendPacket({
+              op: VoiceOpcodes.DAVE_TRANSITION_READY,
+              d: { transition_id: packet.d.transition_id },
+            }).catch(error => this.emit('debug', `[DAVE] Failed to send transition ready: ${error}`));
+          }
+          if (packet.d.transition_id === 0) this.emit('transitioned', 0);
+          break;
+        }
+        default:
+          break;
+      }
+    } catch (error) {
+      this.emit('debug', `[DAVE] JSON handler error for opcode ${packet.op}: ${error}`);
+    }
+  }
+
   /**
    * Called whenever a valid packet is received from the WebSocket.
    * @param {Object} packet The received packet
@@ -177,6 +385,18 @@ class VoiceWebSocket extends EventEmitter {
   onPacket(packet) {
     this.emit('debug', `[WS] << ${JSON.stringify(packet)}`);
     if (packet.seq) this._sequenceNumber = packet.seq;
+
+    if (
+      [
+        VoiceOpcodes.DAVE_PREPARE_TRANSITION,
+        VoiceOpcodes.DAVE_EXECUTE_TRANSITION,
+        VoiceOpcodes.DAVE_PREPARE_EPOCH,
+      ].includes(packet.op)
+    ) {
+      if (!this.usesSharedDaveSession()) this.handleDavePacket(packet);
+      return;
+    }
+
     switch (packet.op) {
       case VoiceOpcodes.HELLO:
         this.setHeartbeat(packet.d.heartbeat_interval);
@@ -193,6 +413,7 @@ class VoiceWebSocket extends EventEmitter {
       /* eslint-disable no-case-declarations */
       case VoiceOpcodes.SESSION_DESCRIPTION:
         packet.d.secret_key = new Uint8Array(packet.d.secret_key);
+        this.setupDaveSession(packet.d.dave_protocol_version ?? 0);
         /**
          * Emitted once the Voice Websocket receives a description of this voice session.
          * @param {Object} packet The received packet
@@ -200,14 +421,19 @@ class VoiceWebSocket extends EventEmitter {
          */
         this.emit('sessionDescription', packet.d);
         break;
+      case VoiceOpcodes.CLIENTS_CONNECT:
+        for (const id of packet.d.user_ids ?? []) this.connection.connectedClients?.add(id);
+        break;
       case VoiceOpcodes.CLIENT_CONNECT:
         this.connection.ssrcMap.set(+packet.d.audio_ssrc, {
           userId: packet.d.user_id,
           speaking: 0,
           hasVideo: Boolean(packet.d.video_ssrc),
         });
+        this.connection.connectedClients?.add(packet.d.user_id);
         break;
       case VoiceOpcodes.CLIENT_DISCONNECT:
+        this.connection.connectedClients?.delete(packet.d.user_id);
         const streamInfo = this.connection.receiver && this.connection.receiver.packets.streams.get(packet.d.user_id);
         if (streamInfo) {
           this.connection.receiver.packets.streams.delete(packet.d.user_id);
