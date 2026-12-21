@@ -56,9 +56,23 @@
 > [!NOTE]
 > **Node.js 20.18.0 or newer is required**
 
+Install directly from this fork on GitHub (no npm publish needed):
+
 ```sh-session
-npm install discord.js-selfbot-v13@latest
+npm install github:sangnekk/discord.js-selfbot-v13
 ```
+
+Or keep the original package name in your `package.json`:
+
+```json
+{
+  "dependencies": {
+    "discord.js-selfbot-v13": "github:sangnekk/discord.js-selfbot-v13"
+  }
+}
+```
+
+Then run `npm install` and use `require('discord.js-selfbot-v13')` as usual. To pin a specific version, append a commit hash: `github:sangnekk/discord.js-selfbot-v13#<commit-sha>`.
 
 ## Example
 
