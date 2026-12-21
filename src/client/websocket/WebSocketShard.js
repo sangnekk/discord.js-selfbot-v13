@@ -1,6 +1,7 @@
 'use strict';
 
 const EventEmitter = require('node:events');
+const process = require('node:process');
 const { setTimeout, setInterval, clearTimeout } = require('node:timers');
 const WebSocket = require('../../WebSocket');
 const { Status, Events, ShardEvents, Opcodes, WSEvents, WSCodes } = require('../../util/Constants');
@@ -341,9 +342,30 @@ class WebSocketShard extends EventEmitter {
       this.manager.client.emit(Events.SHARD_ERROR, err, this.id);
       return;
     }
-    this.manager.client.emit(Events.RAW, packet, this.id);
-    if (packet.op === Opcodes.DISPATCH) this.manager.emit(packet.t, packet.d, this.id);
-    this.onPacket(packet);
+    this._runSafely(packet, () => this.manager.client.emit(Events.RAW, packet, this.id));
+    if (packet.op === Opcodes.DISPATCH) this._runSafely(packet, () => this.manager.emit(packet.t, packet.d, this.id));
+    this._runSafely(packet, () => this.onPacket(packet));
+  }
+
+  /**
+   * Runs one step of handling a packet without letting an error escape into the WebSocket's message handler.
+   * <info>`ws` stops delivering messages on a connection once a message listener throws. An error in any packet
+   * handler or event listener would otherwise stall the gateway: no more events or heartbeat ACKs, so the
+   * connection is treated as a zombie and the session is lost. The error is rethrown on the next tick,
+   * so it still surfaces exactly as before.</info>
+   * @param {Object} packet The packet being handled
+   * @param {Function} fn The step to run
+   * @private
+   */
+  _runSafely(packet, fn) {
+    try {
+      fn();
+    } catch (error) {
+      this.debug(`[PACKET] Error while handling ${packet.t ?? `op ${packet.op}`} (seq ${packet.s}): ${error?.message}`);
+      process.nextTick(() => {
+        throw error;
+      });
+    }
   }
 
   /**
@@ -512,7 +534,8 @@ class WebSocketShard extends EventEmitter {
         this.sendHeartbeat('HeartbeatRequest', true);
         break;
       default:
-        this.manager.handlePacket(packet, this);
+        // Isolated so a failing handler cannot keep the shard from becoming ready.
+        this._runSafely(packet, () => this.manager.handlePacket(packet, this));
         if (this.status === Status.WAITING_FOR_GUILDS && packet.t === WSEvents.GUILD_CREATE) {
           this.expectedGuilds.delete(packet.d.id);
           this.checkReady();
@@ -670,12 +693,14 @@ class WebSocketShard extends EventEmitter {
       this.debug(`[${tag}] Didn't process heartbeat ack yet but we are still connected. Sending one now.`);
     } else if (!this.lastHeartbeatAcked) {
       this.debug(
-        `[${tag}] Didn't receive a heartbeat ack last time, assuming zombie connection. Destroying and reconnecting.
+        `[${tag}] Didn't receive a heartbeat ack last time, assuming zombie connection. Destroying and resuming.
     Status          : ${STATUS_KEYS[this.status]}
     Sequence        : ${this.sequence}
     Connection State: ${this.connection ? CONNECTION_STATE[this.connection.readyState] : 'No Connection??'}`,
       );
-      this.destroy({ reset: true, closeCode: 4009 });
+      // Keep the session: Discord asks clients to close a zombied connection and RESUME. If the session is no
+      // longer valid, the gateway answers with a non-resumable INVALID_SESSION and the shard identifies anew.
+      this.destroy({ closeCode: 4009 });
       return;
     }
 
