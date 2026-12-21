@@ -278,6 +278,8 @@ class WebSocketShard extends EventEmitter {
       this.status = this.status === Status.DISCONNECTED ? Status.RECONNECTING : Status.CONNECTING;
       this.setHelloTimeout();
       this.setWsCloseTimeout(-1);
+      // A close from a previous connection must not make the zombie check skip this one.
+      this.closeEmitted = false;
       this.connectedAt = Date.now();
 
       // Adding a handshake timeout to just make sure no zombie connection appears.
@@ -285,10 +287,22 @@ class WebSocketShard extends EventEmitter {
         handshakeTimeout: 30_000,
         agent: Util.verifyProxyAgent(client.options.ws.agent) ? client.options.ws.agent : undefined,
       }));
-      ws.onopen = this.onOpen.bind(this);
-      ws.onmessage = this.onMessage.bind(this);
+      // An old socket can still emit events after a newer one replaced it (its close may arrive up to
+      // 30s late). Handling them would tear down the new connection and drop its session.
+      ws.onopen = () => {
+        if (this.connection === ws) this.onOpen();
+      };
+      ws.onmessage = event => {
+        if (this.connection === ws) this.onMessage(event);
+      };
       ws.onerror = this.onError.bind(this);
-      ws.onclose = this.onClose.bind(this);
+      ws.onclose = event => {
+        if (this.connection && this.connection !== ws) {
+          this.debug(`[WebSocket] Ignoring close (${event?.code}) from a replaced connection.`);
+          return;
+        }
+        this.onClose(event);
+      };
     });
   }
 

@@ -636,6 +636,31 @@ class Client extends BaseClient {
   }
 
   /**
+   * Waits until the gateway has a session, e.g. while the shard re-identifies after an invalid session,
+   * so requests that need `session_id` are not sent with `null` (which Discord rejects with 400).
+   * @param {number} [timeout=30_000] The most time to wait, in milliseconds
+   * @returns {Promise<?string>} The session id, or `null` if none became available in time
+   * @private
+   */
+  async _waitForSession(timeout = 30_000) {
+    const deadline = Date.now() + timeout;
+    while (this._sessionPending && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    return this.sessionId ?? null;
+  }
+
+  /**
+   * Whether the gateway is connected but currently has no session (it is re-identifying).
+   * @type {boolean}
+   * @readonly
+   * @private
+   */
+  get _sessionPending() {
+    return !this.sessionId && this.ws.shards.size > 0 && !this.ws.destroyed;
+  }
+
+  /**
    * Options for {@link Client#acceptInvite}.
    * @typedef {Object} AcceptInviteOptions
    * @property {boolean} [bypassOnboarding=true] Whether to bypass onboarding

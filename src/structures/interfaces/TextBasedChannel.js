@@ -363,6 +363,7 @@ class TextBasedChannel {
       postData = optionFormat;
     }
     const nonce = SnowflakeUtil.generate();
+    await this.client._waitForSession();
     const body = createPostData(
       this.client,
       false,
@@ -671,6 +672,7 @@ async function parseOption(
               },
             ];
           }
+          await client._waitForSession();
           const body = createPostData(
             client,
             true,

@@ -1116,16 +1116,7 @@ class Message extends Base {
         custom_id: button.customId,
       },
     };
-    return Util.createPromiseInteraction(
-      this.client,
-      nonce,
-      5_000,
-      true,
-      this,
-      this.client.api.interactions.post({
-        data,
-      }),
-    );
+    return postComponentInteraction(this, nonce, data);
   }
 
   /**
@@ -1193,16 +1184,7 @@ class Message extends Base {
       },
       nonce,
     };
-    return Util.createPromiseInteraction(
-      this.client,
-      nonce,
-      5_000,
-      true,
-      this,
-      this.client.api.interactions.post({
-        data,
-      }),
-    );
+    return postComponentInteraction(this, nonce, data);
   }
 
   /**
@@ -1282,6 +1264,26 @@ class Message extends Base {
       },
     });
   }
+}
+
+/**
+ * Posts a message component interaction. If the gateway is re-identifying, waits for the new session
+ * first, as Discord rejects `session_id: null` with 400.
+ * @param {Message} message The message the component belongs to
+ * @param {Snowflake} nonce The interaction nonce
+ * @param {Object} data The interaction payload
+ * @returns {Promise<Message|Modal>}
+ * @private
+ */
+function postComponentInteraction(message, nonce, data) {
+  const { client } = message;
+  const send = () =>
+    Util.createPromiseInteraction(client, nonce, 5_000, true, message, client.api.interactions.post({ data }));
+  if (!client._sessionPending) return send();
+  return client._waitForSession().then(sessionId => {
+    data.session_id = sessionId;
+    return send();
+  });
 }
 
 exports.Message = Message;
