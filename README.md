@@ -53,7 +53,10 @@
 - [x] Relationships, Notes & Sessions
 - [x] Channels, Threads, Polls & Webhooks
 - [x] Documentation (README & typings)
-- [x] Voice & Video
+- [x] Voice & Video (DAVE/E2EE)
+- [x] Quests, Soundboard & Voice Effects
+- [x] Saved Messages & Search
+- [x] DM Calls & Profile/Collectibles
 - [ ] Everything
 
 ## Installation
