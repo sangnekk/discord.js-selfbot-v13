@@ -382,6 +382,20 @@ class MessageManager extends CachedManager {
     };
   }
 
+  /**
+   * Search Messages in the channel by tab.
+   * @param {Object} tabs Map of tab names to search queries
+   * @param {Object} [options={}] Additional search options
+   * @returns {Promise<Object>}
+   */
+  searchTabs(tabs, options = {}) {
+    const data = { tabs, ...options };
+    if (this.channel.guildId) {
+      return this.client.search.guildTabs(this.channel.guildId, data);
+    }
+    return this.client.search.channelTabs(this.channel.id, data);
+  }
+
   async _fetchMany(options = {}, cache) {
     const data = await this.client.api.channels[this.channel.id].messages.get({ query: options });
     const messages = new Collection();

@@ -1206,15 +1206,24 @@ class Message extends Base {
   }
 
   /**
+   * Acknowledges a message.
+   * @param {Object} [options={}] Ack options (`token`, `manual`, `mention_count`, `flags`, `last_viewed`)
+   * @returns {Promise<{token: ?string}>}
+   */
+  ack(options = {}) {
+    return this.client.api.channels[this.channelId].messages[this.id].ack.post({
+      data: options,
+    });
+  }
+
+  /**
    * Marks the message as unread.
    * @returns {Promise<void>}
    */
   markUnread() {
-    return this.client.api.channels[this.channelId].messages[this.id].ack.post({
-      data: {
-        manual: true,
-        mention_count: 1,
-      },
+    return this.ack({
+      manual: true,
+      mention_count: 1,
     });
   }
 
@@ -1223,11 +1232,26 @@ class Message extends Base {
    * @returns {Promise<void>}
    */
   markRead() {
-    return this.client.api.channels[this.channelId].messages[this.id].ack.post({
-      data: {
-        token: null,
-      },
+    return this.ack({
+      token: null,
     });
+  }
+
+  /**
+   * Saves this message for the current user.
+   * @param {Object} [data={}] Save options (`due_at`)
+   * @returns {Promise<Object>}
+   */
+  save(data = {}) {
+    return this.client.savedMessages.save(this.channelId, this.id, data);
+  }
+
+  /**
+   * Unsaves this message for the current user.
+   * @returns {Promise<void>}
+   */
+  unsave() {
+    return this.client.savedMessages.unsave(this.channelId, this.id);
   }
 
   /**

@@ -74,6 +74,11 @@ exports.WebSocketManager = require('./client/websocket/WebSocketManager');
 exports.WebSocketShard = require('./client/websocket/WebSocketShard');
 exports.RelationshipManager = require('./managers/RelationshipManager');
 exports.UserNoteManager = require('./managers/UserNoteManager');
+exports.QuestManager = require('./managers/QuestManager');
+exports.SoundboardManager = require('./managers/SoundboardManager');
+exports.SavedMessageManager = require('./managers/SavedMessageManager');
+exports.SearchManager = require('./managers/SearchManager');
+exports.CollectiblesManager = require('./managers/CollectiblesManager');
 
 // Structures
 exports.Activity = require('./structures/Presence').Activity;
@@ -183,6 +188,7 @@ exports.SpotifyRPC = require('./structures/Presence').SpotifyRPC;
 exports.WebEmbed = require('./structures/WebEmbed');
 exports.DiscordAuthWebsocket = require('./util/RemoteAuth');
 exports.PurchasedFlags = require('./util/PurchasedFlags');
+exports.Quest = require('./structures/Quest');
 exports.Poll = require('./structures/Poll').Poll;
 exports.PollAnswer = require('./structures/PollAnswer').PollAnswer;
 exports.Recorder = require('./client/voice/receiver/Recorder');

@@ -22,6 +22,11 @@ const SessionManager = require('../managers/SessionManager');
 const UserManager = require('../managers/UserManager');
 const UserNoteManager = require('../managers/UserNoteManager');
 const VoiceStateManager = require('../managers/VoiceStateManager');
+const QuestManager = require('../managers/QuestManager');
+const SoundboardManager = require('../managers/SoundboardManager');
+const SavedMessageManager = require('../managers/SavedMessageManager');
+const SearchManager = require('../managers/SearchManager');
+const CollectiblesManager = require('../managers/CollectiblesManager');
 const ShardClientUtil = require('../sharding/ShardClientUtil');
 const ClientPresence = require('../structures/ClientPresence');
 const GuildPreview = require('../structures/GuildPreview');
@@ -169,6 +174,36 @@ class Client extends BaseClient {
      * @type {ClientUserSettingManager}
      */
     this.settings = new ClientUserSettingManager(this);
+
+    /**
+     * A manager of quests
+     * @type {QuestManager}
+     */
+    this.quests = new QuestManager(this);
+
+    /**
+     * A manager of soundboard sounds
+     * @type {SoundboardManager}
+     */
+    this.soundboard = new SoundboardManager(this);
+
+    /**
+     * A manager of saved messages
+     * @type {SavedMessageManager}
+     */
+    this.savedMessages = new SavedMessageManager(this);
+
+    /**
+     * A manager of message search
+     * @type {SearchManager}
+     */
+    this.search = new SearchManager(this);
+
+    /**
+     * A manager of collectibles
+     * @type {CollectiblesManager}
+     */
+    this.collectibles = new CollectiblesManager(this);
 
     Object.defineProperty(this, 'token', { writable: true });
     if (!this.token && 'DISCORD_TOKEN' in process.env) {

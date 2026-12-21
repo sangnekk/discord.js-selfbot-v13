@@ -495,7 +495,7 @@ class User extends Base {
         with_mutual_guilds: true,
         with_mutual_friends: true,
         with_mutual_friends_count: true,
-        guild_id: guildId,
+        ...(typeof guildId === 'object' && guildId !== null ? guildId : { guild_id: guildId }),
       },
     });
   }

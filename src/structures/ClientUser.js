@@ -420,6 +420,73 @@ class ClientUser extends User {
   }
 
   /**
+   * Modifies the current user's profile metadata.
+   * @param {Object} [data={}] Profile fields (`pronouns`, `bio`, `banner`, `accent_color`, `theme_colors`, `profile_effect_id`)
+   * @returns {Promise<Object>}
+   */
+  editProfile(data = {}) {
+    return this.client.api.users['@me'].profile.patch({ data });
+  }
+
+  /**
+   * Fetches the current user's profile widgets.
+   * @returns {Promise<Object>}
+   */
+  fetchWidgets() {
+    return this.client.api.users['@me'].widgets.get();
+  }
+
+  /**
+   * Replaces the current user's profile widgets.
+   * @param {Object[]} widgets The user's game widgets
+   * @returns {Promise<Object[]>}
+   */
+  editWidgets(widgets) {
+    return this.client.api.users['@me'].widgets.put({ data: { widgets } });
+  }
+
+  /**
+   * Fetches suggested applications for the current user's profile widgets.
+   * @returns {Promise<{suggested_games: Snowflake[], suggested_wishlist_games: Snowflake[]}>}
+   */
+  fetchSuggestedWidgetGames() {
+    return this.client.api.users['@me'].widgets['suggested-games'].get();
+  }
+
+  /**
+   * Fetches recent mentions for the current user.
+   * @param {Object} [options={}] Query string parameters
+   * @returns {Promise<Object[]>}
+   */
+  fetchMentions(options = {}) {
+    return this.client.api.users['@me'].mentions.get({ query: options });
+  }
+
+  /**
+   * Deletes a recent mention for the current user.
+   * @param {Snowflake|Object} message The message or its ID
+   * @returns {Promise<void>}
+   */
+  deleteRecentMention(message) {
+    const id = typeof message === 'object' && message !== null ? message.id : message;
+    return this.client.api.users['@me'].mentions[id].delete();
+  }
+
+  /**
+   * Batch rejects pending message requests.
+   * @param {Array<ChannelResolvable|Snowflake>} channels The channels to reject
+   * @returns {Promise<Object[]>}
+   */
+  batchRejectMessageRequests(channels) {
+    const ids = (Array.isArray(channels) ? channels : [channels]).map(channel =>
+      typeof channel === 'object' && channel !== null ? channel.id : channel,
+    );
+    return this.client.api.channels.recipients['@me']['batch-reject'].put({
+      data: { channel_ids: ids },
+    });
+  }
+
+  /**
    * Super Reactions
    * @returns {Promise<number>}
    */

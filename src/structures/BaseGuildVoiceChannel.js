@@ -223,6 +223,59 @@ class BaseGuildVoiceChannel extends GuildChannel {
     return this.edit({ videoQualityMode }, reason);
   }
 
+  /**
+   * Sends a soundboard sound to this voice channel.
+   * @param {Snowflake|Object} soundId The soundboard sound
+   * @param {?Snowflake} [sourceGuildId] The source guild of the sound
+   * @returns {Promise<void>}
+   */
+  sendSoundboardSound(soundId, sourceGuildId) {
+    const id = typeof soundId === 'object' && soundId !== null ? (soundId.sound_id ?? soundId.id) : soundId;
+    return this.client.api.channels[this.id]['send-soundboard-sound'].post({
+      data: {
+        sound_id: id,
+        source_guild_id: sourceGuildId
+          ? typeof sourceGuildId === 'object'
+            ? sourceGuildId.id
+            : sourceGuildId
+          : undefined,
+      },
+    });
+  }
+
+  /**
+   * Sends a voice channel effect to this channel.
+   * @param {Object} [data={}] Effect data
+   * @returns {Promise<void>}
+   */
+  sendVoiceChannelEffect(data = {}) {
+    return this.client.api.channels[this.id]['voice-channel-effects'].post({ data });
+  }
+
+  /**
+   * Sends the user's custom call sound to this channel.
+   * @param {Object} [data={}] Sound data (`animation_type`, `animation_id`)
+   * @returns {Promise<void>}
+   */
+  sendCustomCallSound(data = {}) {
+    return this.client.api.channels[this.id]['custom-call-sounds'].post({ data });
+  }
+
+  /**
+   * Sets the status of this voice channel.
+   * @param {?string} status The new status (max 500 characters)
+   * @param {string} [reason] Audit log reason
+   * @returns {Promise<BaseGuildVoiceChannel>}
+   */
+  setVoiceStatus(status, reason) {
+    return this.client.api.channels[this.id]['voice-status']
+      .put({ data: { status: status ?? null }, reason })
+      .then(() => {
+        this.status = status ?? null;
+        return this;
+      });
+  }
+
   // These are here only for documentation purposes - they are implemented by TextBasedChannel
   /* eslint-disable no-empty-function */
   get lastMessage() {}

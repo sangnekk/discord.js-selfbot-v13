@@ -158,6 +158,48 @@ class DMChannel extends Channel {
   }
 
   /**
+   * Checks whether the current user is eligible to ring a call in this DM.
+   * @returns {Promise<{ringable: boolean}>}
+   */
+  fetchCall() {
+    return this.client.api.channels(this.id).call.get();
+  }
+
+  /**
+   * Modifies the active call in this DM.
+   * @param {Object} [data={}] Call data (`region`)
+   * @returns {Promise<void>}
+   */
+  modifyCall(data = {}) {
+    return this.client.api.channels(this.id).call.patch({ data });
+  }
+
+  /**
+   * Stops ringing recipients of this call.
+   * @param {Array<UserResolvable|Snowflake>} [recipients] Recipients to stop ringing
+   * @returns {Promise<void>}
+   */
+  stopRinging(recipients = null) {
+    const ids = Array.isArray(recipients) && recipients.length ? recipients.map(r => this.client.users.resolveId(r)) : null;
+    return this.client.api.channels(this.id).call['stop-ringing'].post({
+      data: {
+        recipients: ids,
+      },
+    });
+  }
+
+  /**
+   * Adds a recipient to this DM (converting it to a group DM).
+   * @param {UserResolvable} user The user to add
+   * @param {Object} [options={}] Options (`nick`, `access_token`)
+   * @returns {Promise<Object>}
+   */
+  addRecipient(user, options = {}) {
+    const id = this.client.users.resolveId(user);
+    return this.client.api.channels[this.id].recipients[id].put({ data: options });
+  }
+
+  /**
    * The user in this voice-based channel
    * @type {Collection<Snowflake, User>}
    * @readonly

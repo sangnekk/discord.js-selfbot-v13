@@ -1441,6 +1441,73 @@ class Guild extends AnonymousGuild {
   }
 
   /**
+   * Fetches the soundboard sounds in this guild.
+   * @returns {Promise<Collection<Snowflake, Object>>}
+   */
+  fetchSoundboardSounds() {
+    return this.client.soundboard.fetchGuildSounds(this);
+  }
+
+  /**
+   * Fetches a soundboard sound in this guild.
+   * @param {Snowflake|Object} sound The sound
+   * @returns {Promise<Object>}
+   */
+  fetchSoundboardSound(sound) {
+    return this.client.soundboard.fetchGuildSound(this, sound);
+  }
+
+  /**
+   * Creates a soundboard sound in this guild.
+   * @param {Object} data Sound data
+   * @param {string} [reason] Audit log reason
+   * @returns {Promise<Object>}
+   */
+  createSoundboardSound(data, reason) {
+    return this.client.soundboard.createGuildSound(this, data, reason);
+  }
+
+  /**
+   * Modifies a soundboard sound in this guild.
+   * @param {Snowflake|Object} sound The sound
+   * @param {Object} data New sound data
+   * @param {string} [reason] Audit log reason
+   * @returns {Promise<Object>}
+   */
+  editSoundboardSound(sound, data, reason) {
+    return this.client.soundboard.editGuildSound(this, sound, data, reason);
+  }
+
+  /**
+   * Deletes a soundboard sound in this guild.
+   * @param {Snowflake|Object} sound The sound
+   * @param {string} [reason] Audit log reason
+   * @returns {Promise<void>}
+   */
+  deleteSoundboardSound(sound, reason) {
+    return this.client.soundboard.deleteGuildSound(this, sound, reason);
+  }
+
+  /**
+   * Searches messages in this guild.
+   * @param {Object} [options={}] Query string parameters
+   * @returns {Promise<Object>}
+   */
+  searchMessages(options = {}) {
+    return this.client.search.guild(this, options);
+  }
+
+  /**
+   * Searches messages in this guild by tab.
+   * @param {Object} tabs Map of tab names to search queries
+   * @param {Object} [options={}] Additional search options
+   * @returns {Promise<Object>}
+   */
+  searchMessagesByTab(tabs, options = {}) {
+    return this.client.search.guildTabs(this, { tabs, ...options });
+  }
+
+  /**
    * Whether this guild equals another guild. It compares all properties, so for most operations
    * it is advisable to just compare `guild.id === guild2.id` as it is much faster and is often
    * what most users need.

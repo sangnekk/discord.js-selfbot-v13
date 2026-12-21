@@ -315,6 +315,42 @@ class GroupDMChannel extends Channel {
   }
 
   /**
+   * Checks whether the current user is eligible to ring a call in this channel.
+   * @returns {Promise<{ringable: boolean}>}
+   */
+  fetchCall() {
+    return this.client.api.channels(this.id).call.get();
+  }
+
+  /**
+   * Modifies the active call in this channel.
+   * @param {Object} [data={}] Call data (`region`)
+   * @returns {Promise<void>}
+   */
+  modifyCall(data = {}) {
+    return this.client.api.channels(this.id).call.patch({ data });
+  }
+
+  /**
+   * Stops ringing recipients of this call.
+   * @param {Array<UserResolvable|Snowflake>} [recipients] Recipients to stop ringing
+   * @returns {Promise<void>}
+   */
+  stopRinging(recipients = null) {
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      recipients = null;
+    } else {
+      recipients = recipients.map(r => this.client.users.resolveId(r)).filter(r => r && this.recipients.get(r));
+      if (!recipients.length) recipients = null;
+    }
+    return this.client.api.channels(this.id).call['stop-ringing'].post({
+      data: {
+        recipients,
+      },
+    });
+  }
+
+  /**
    * Sync VoiceState of this Group DMChannel.
    * @returns {undefined}
    */
