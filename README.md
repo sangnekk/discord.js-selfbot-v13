@@ -42,13 +42,17 @@
 ### <strong>[Example Code](https://github.com/aiko-chan-ai/discord.js-selfbot-v13/tree/main/examples)</strong>
 
 ## Features (User)
-- [x] Message
-- [x] ClientUser: Status, Activity, RemoteAuth, etc.
-- [X] Guild: Fetch Members, Join / Leave, Top emojis, etc.
-- [X] Interactions: Slash Commands, Buttons, Menu, Modal.
-- [X] Captcha & TOTP Handler
-- [X] Documentation
-- [x] Voice & Video
+- [x] Message: send/edit/delete/reply, embeds, attachments, polls, threads, reactions, pins, sticker/emoji sending
+- [x] Components V2: Container, Section, TextDisplay, Thumbnail, MediaGallery, Separator, File (unknown/newer component types from Discord are kept as raw data instead of crashing)
+- [x] Interactions: Slash Commands, Buttons, Context Menus, Select Menus (String/User/Role/Mentionable/Channel), Modals (including Label modal components)
+- [x] ClientUser: Status, Activity, AFK, Samsung activity, Avatar, Banner, Accent color, Bio, Global name, Pronouns, RemoteAuth / QR login / password login
+- [x] Guild: fetch members, join via invite / leave, top emojis, templates, preview, widget, scheduled events, auto moderation
+- [x] Captcha & TOTP Handler (pluggable `captchaSolver`)
+- [x] Auto redeem Nitro (`autoRedeemNitro`), gift redeem, OAuth2 tools (`authorizeURL`, `installUserApps`, `deauthorize`, `authorizedApplications`)
+- [x] Relationships & friends: friend invites, user notes, session management
+- [x] Voice & Video: join voice channels, audio/video player with ffmpeg, screen share / stream receive, voice receive Recorder (video streaming is a basic, incomplete implementation)
+- [x] TypeScript typings (`typings/index.d.ts`)
+- [ ] Documentation site (README and typings only; upstream generated docs link is not rebuilt for this fork)
 - [ ] Everything
 
 ## Installation
