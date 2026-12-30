@@ -273,7 +273,14 @@ class TextBasedChannel {
     );
     // Filter Bot
     botOrApplicationId = this.client.users.resolveId(botOrApplicationId);
-    const application = data.applications.find(obj => obj.id == botOrApplicationId || obj.bot_id == botOrApplicationId);
+    // Support passing a command id (e.g. </bump:947088344167366698>) instead of the application/bot id.
+    const byCommandId = data.application_commands.find(obj => obj.id == botOrApplicationId);
+    const application = data.applications.find(
+      obj =>
+        obj.id == botOrApplicationId ||
+        obj.bot_id == botOrApplicationId ||
+        (byCommandId && obj.id == byCommandId.application_id),
+    );
     if (!application) {
       throw new Error('INVALID_APPLICATION_COMMAND', "Bot/Application doesn't exist");
     }
