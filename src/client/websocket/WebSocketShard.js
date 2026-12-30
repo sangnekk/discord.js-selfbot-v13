@@ -287,6 +287,19 @@ class WebSocketShard extends EventEmitter {
       const ws = (this.connection = WebSocket.create(gateway, wsQuery, {
         handshakeTimeout: 30_000,
         agent: Util.verifyProxyAgent(client.options.ws.agent) ? client.options.ws.agent : undefined,
+        headers: {
+          'Accept-Language': 'en-US,en;q=0.9',
+          'User-Agent': client.options.http.headers['User-Agent'],
+          Origin: 'https://discord.com',
+          'Sec-CH-UA': '"Not?A_Brand";v="24", "Chromium";v="152"',
+          'Sec-CH-UA-Mobile': '?0',
+          'Sec-CH-UA-Platform': '"Windows"',
+          'Sec-Fetch-Dest': 'websocket',
+          'Sec-Fetch-Mode': 'websocket',
+          'Sec-Fetch-Site': 'cross-site',
+          'Cache-Control': 'no-cache',
+          Pragma: 'no-cache',
+        },
       }));
       // An old socket can still emit events after a newer one replaced it (its close may arrive up to
       // 30s late). Handling them would tear down the new connection and drop its session.
