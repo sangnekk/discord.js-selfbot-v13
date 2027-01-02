@@ -291,7 +291,7 @@ class WebSocketShard extends EventEmitter {
           'Accept-Language': 'en-US,en;q=0.9',
           'User-Agent': client.options.http.headers['User-Agent'],
           Origin: 'https://discord.com',
-          'Sec-CH-UA': '"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"',
+          'Sec-CH-UA': client.options.http.headers['sec-ch-ua'] || '"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"',
           'Sec-CH-UA-Mobile': '?0',
           'Sec-CH-UA-Platform': '"Windows"',
           'Sec-Fetch-Dest': 'websocket',
